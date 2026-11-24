@@ -11,6 +11,7 @@ import {
   deleteWorkspaceController,
   getWorkspaceMembersController,
   inviteWorkspaceMemberController,
+  acceptWorkspaceInvitationController,
 } from "./workspace.controller.js";
 const router = Router();
 
@@ -58,6 +59,13 @@ router.post(
     requireTrustedOrigin,
     authenticate,
     inviteWorkspaceMemberController
+);
+
+router.post(
+    "/:workspaceId/invitations/:invitationId/accept",
+    requireTrustedOrigin,
+    authenticate,
+    acceptWorkspaceInvitationController
 );
 
 

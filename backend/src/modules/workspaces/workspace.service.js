@@ -380,3 +380,68 @@ export const inviteWorkspaceMember = async ({
         },
     };
 };
+
+
+export const acceptWorkspaceInvitation = async ({
+    workspaceId,
+    invitationId,
+    userId,
+}) => {
+    // 1. Verify that the workspace exists and is active.
+    const workspace = await Workspace.findOne({
+        _id: workspaceId,
+        status: "ACTIVE",
+    })
+        .select("_id")
+        .lean();
+
+    if (!workspace) {
+        return { status: "NOT_FOUND" };
+    }
+
+    // 2. Accept only the authenticated invitee's pending invitation.
+    const acceptedAt = new Date();
+
+    const invitation = await WorkspaceMember.findOneAndUpdate(
+        {
+            _id: invitationId,
+            workspace: workspaceId,
+            user: userId,
+            status: "PENDING",
+        },
+        {
+            $set: {
+                status: "ACCEPTED",
+                acceptedAt,
+                joinedAt: acceptedAt,
+                declinedAt: null,
+            },
+        },
+        {
+            returnDocument: "after",
+            runValidators: true,
+        }
+    )
+        .select("_id workspace user role status acceptedAt joinedAt")
+        .lean();
+
+    if (!invitation) {
+        return { status: "NOT_FOUND" };
+    }
+
+    return {
+        status: "ACCEPTED",
+        invitation: {
+            id: invitation._id,
+            workspaceId: invitation.workspace,
+            userId: invitation.user,
+            role: invitation.role,
+            status: invitation.status,
+            acceptedAt: invitation.acceptedAt,
+            joinedAt: invitation.joinedAt,
+        },
+    };
+};
+
+
+
