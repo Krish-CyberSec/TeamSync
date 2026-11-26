@@ -445,3 +445,67 @@ export const acceptWorkspaceInvitation = async ({
 
 
 
+
+export const declineWorkspaceInvitation = async ({
+    workspaceId,
+    invitationId,
+    userId,
+}) => {
+    // 1. Verify that the workspace exists and is active.
+    const workspace = await Workspace.findOne({
+        _id: workspaceId,
+        status: "ACTIVE",
+    })
+        .select("_id")
+        .lean();
+
+    if (!workspace) {
+        return { status: "NOT_FOUND" };
+    }
+
+    // 2. Atomically decline only this user's pending invitation.
+    const declinedAt = new Date();
+
+    const invitation = await WorkspaceMember.findOneAndUpdate(
+        {
+            _id: invitationId,
+            workspace: workspaceId,
+            user: userId,
+            status: "PENDING",
+        },
+        {
+            $set: {
+                status: "DECLINED",
+                declinedAt,
+                acceptedAt: null,
+                joinedAt: null,
+            },
+        },
+        {
+            returnDocument: "after",
+            runValidators: true,
+        }
+    )
+        .select("_id workspace user role status acceptedAt declinedAt joinedAt")
+        .lean();
+
+    // 3. No matching pending invitation was found.
+    if (!invitation) {
+        return { status: "NOT_FOUND" };
+    }
+
+    // 4. Return a safe response.
+    return {
+        status: "DECLINED",
+        invitation: {
+            id: invitation._id,
+            workspaceId: invitation.workspace,
+            userId: invitation.user,
+            role: invitation.role,
+            status: invitation.status,
+            acceptedAt: invitation.acceptedAt,
+            declinedAt: invitation.declinedAt,
+            joinedAt: invitation.joinedAt,
+        },
+    };
+};

@@ -8,6 +8,7 @@ import {
     deleteWorkspace,
     getWorkspaceMembers,
     inviteWorkspaceMember,
+    declineWorkspaceInvitation,
 } from "./workspace.service.js";
 import { inviteWorkspaceMemberSchema } from "./workspace.validation.js";
 import { createWorkspaceSchema, updateWorkspaceSchema, } from "./workspace.validation.js";
@@ -346,6 +347,44 @@ export const acceptWorkspaceInvitationController = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: "Workspace invitation accepted successfully",
+            data: result.invitation,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+export const declineWorkspaceInvitationController = async (req, res, next) => {
+    try {
+        const { workspaceId, invitationId } = req.params;
+
+        if (
+            !mongoose.Types.ObjectId.isValid(workspaceId) ||
+            !mongoose.Types.ObjectId.isValid(invitationId)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid workspace or invitation ID",
+            });
+        }
+
+        const result = await declineWorkspaceInvitation({
+            workspaceId,
+            invitationId,
+            userId: req.user.id,
+        });
+
+        if (result.status === "NOT_FOUND") {
+            return res.status(404).json({
+                success: false,
+                message: "Workspace or invitation not found",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Workspace invitation declined successfully",
             data: result.invitation,
         });
     } catch (error) {

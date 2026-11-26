@@ -25,7 +25,7 @@ const workspaceMemberSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ["PENDING", "ACCEPTED", "DECLINED"],
+            enum: ["PENDING", "ACCEPTED", "DECLINED", "CANCELLED"],
             default: "ACCEPTED",
             required: true,
             index: true,
@@ -49,6 +49,10 @@ const workspaceMemberSchema = new mongoose.Schema(
 
 
         joinedAt: {
+            type: Date,
+            default: null,
+        },
+        cancelledAt: {
             type: Date,
             default: null,
         },
