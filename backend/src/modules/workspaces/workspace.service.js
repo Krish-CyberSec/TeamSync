@@ -509,3 +509,64 @@ export const declineWorkspaceInvitation = async ({
         },
     };
 };
+
+export const cancelWorkspaceInvitation = async ({
+    workspaceId,
+    invitationId,
+    inviterUserId,
+}) => {
+    const workspace = await Workspace.findOne({
+        _id: workspaceId,
+        status: "ACTIVE",
+    });
+
+    if (!workspace) {
+        return { status: "NOT_FOUND" };
+    }
+
+    // Verify that the requester is an accepted workspace member.
+    const requesterMembership = await WorkspaceMember.findOne({
+        workspace: workspaceId,
+        user: inviterUserId,
+        status: "ACCEPTED",
+    });
+
+    if (!requesterMembership) {
+        return { status: "FORBIDDEN" };
+    }
+
+    // Only OWNER and ADMIN can cancel invitations.
+    if (!["OWNER", "ADMIN"].includes(requesterMembership.role)) {
+        return { status: "FORBIDDEN" };
+    }
+
+    const invitation = await WorkspaceMember.findOneAndUpdate(
+        {
+            _id: invitationId,
+            workspace: workspaceId,
+            status: "PENDING",
+        },
+        {
+            $set: {
+                status: "CANCELLED",
+                cancelledAt: new Date(),
+                acceptedAt: null,
+                declinedAt: null,
+                joinedAt: null,
+            },
+        },
+        {
+            new: true,
+            runValidators: true,
+        }
+    );
+
+    if (!invitation) {
+        return { status: "INVITATION_NOT_FOUND" };
+    }
+
+    return {
+        status: "SUCCESS",
+        invitation,
+    };
+};
