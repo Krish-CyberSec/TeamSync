@@ -320,12 +320,15 @@ export const inviteWorkspaceMember = async ({
             return { status: "INVITATION_PENDING" };
         }
 
-        // Reuse a declined membership instead of inserting a duplicate.
+        
+        // Reuse a declined or cancelled membership instead of inserting a duplicate.
         existingMembership.status = "PENDING";
         existingMembership.role = "MEMBER";
         existingMembership.invitedBy = inviterUserId;
+
         existingMembership.acceptedAt = null;
         existingMembership.declinedAt = null;
+        existingMembership.cancelledAt = null;
         existingMembership.joinedAt = null;
 
         await existingMembership.save();
@@ -556,7 +559,7 @@ export const cancelWorkspaceInvitation = async ({
             },
         },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true,
         }
     );

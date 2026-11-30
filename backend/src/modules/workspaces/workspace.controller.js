@@ -9,6 +9,7 @@ import {
     getWorkspaceMembers,
     inviteWorkspaceMember,
     declineWorkspaceInvitation,
+    cancelWorkspaceInvitation,
 } from "./workspace.service.js";
 import { inviteWorkspaceMemberSchema } from "./workspace.validation.js";
 import { createWorkspaceSchema, updateWorkspaceSchema, } from "./workspace.validation.js";
@@ -354,6 +355,52 @@ export const acceptWorkspaceInvitationController = async (req, res, next) => {
     }
 };
 
+export const cancelWorkspaceInvitationController = async (req, res, next) => {
+    try {
+        const { workspaceId, invitationId } = req.params;
+
+        if (
+            !mongoose.Types.ObjectId.isValid(workspaceId) ||
+            !mongoose.Types.ObjectId.isValid(invitationId)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid workspace or invitation ID",
+            });
+        }
+
+        const result = await cancelWorkspaceInvitation({
+            workspaceId,
+            invitationId,
+            inviterUserId: req.user.id,
+        });
+
+        if (
+            result.status === "NOT_FOUND" ||
+            result.status === "INVITATION_NOT_FOUND"
+        ) {
+            return res.status(404).json({
+                success: false,
+                message: "Pending invitation not found",
+            });
+        }
+
+        if (result.status === "FORBIDDEN") {
+            return res.status(403).json({
+                success: false,
+                message: "Only workspace owners and admins can cancel invitations",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Invitation cancelled successfully",
+            invitation: result.invitation,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
 
 export const declineWorkspaceInvitationController = async (req, res, next) => {
     try {

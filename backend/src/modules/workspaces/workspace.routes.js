@@ -13,6 +13,7 @@ import {
   inviteWorkspaceMemberController,
   acceptWorkspaceInvitationController,
   declineWorkspaceInvitationController,
+  cancelWorkspaceInvitationController
 } from "./workspace.controller.js";
 const router = Router();
 
@@ -74,6 +75,13 @@ router.post(
     requireTrustedOrigin,
     authenticate,
     declineWorkspaceInvitationController
+);
+
+router.post(
+    "/:workspaceId/invitations/:invitationId/cancel",
+    requireTrustedOrigin,
+    authenticate,
+    cancelWorkspaceInvitationController
 );
 
 export default router;
