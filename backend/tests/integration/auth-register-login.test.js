@@ -77,11 +77,16 @@ const createCredentials = () => {
   };
 };
 
-const sendRequest = async (endpoint, body, clientIp) => {
+const sendRequest = async (
+  endpoint,
+  body,
+  clientIp,
+  origin = env.CLIENT_URL
+) => {
   return fetch(`${baseUrl}/api/v1/auth/${endpoint}`, {
     method: "POST",
     headers: {
-      Origin: env.CLIENT_URL,
+      Origin: origin,
       "Content-Type": "application/json",
       "X-Forwarded-For": clientIp,
     },
@@ -194,6 +199,25 @@ test("Registration rejects unexpected fields", async () => {
   assert.equal(body.message, "Validation failed");
 });
 
+test("Registration and login reject untrusted Origins", async () => {
+  for (const [endpoint, clientIp] of [
+    ["register", "198.51.100.40"],
+    ["login", "198.51.100.41"],
+  ]) {
+    const response = await sendRequest(
+      endpoint,
+      {},
+      clientIp,
+      "https://malicious.example"
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.message, "Request origin is not allowed");
+  }
+});
+
 // 5. Successful login
 test("Login succeeds and issues access token and refresh cookie", async () => {
   const credentials = createCredentials();
@@ -238,11 +262,18 @@ test("Login succeeds and issues access token and refresh cookie", async () => {
   const refreshCookie = cookies.find((cookie) =>
     cookie.startsWith("refreshToken=")
   );
+  const csrfCookie = cookies.find((cookie) =>
+    cookie.startsWith("csrfToken=")
+  );
 
   assert.ok(refreshCookie);
+  assert.ok(csrfCookie);
   assert.match(refreshCookie, /HttpOnly/i);
   assert.match(refreshCookie, /Path=\/api\/v1\/auth/i);
   assert.match(refreshCookie, /SameSite=Lax/i);
+  assert.doesNotMatch(csrfCookie, /HttpOnly/i);
+  assert.match(csrfCookie, /Path=\/(?:;|$)/i);
+  assert.match(csrfCookie, /SameSite=Lax/i);
 
   assert.equal(body.data.user.passwordHash, undefined);
 });

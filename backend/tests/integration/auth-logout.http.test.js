@@ -109,7 +109,7 @@ const assertCookieCleared = (response) => {
     assert.match(refreshCookie, /SameSite=Lax/i);
     assert.match(refreshCookie, /Expires=Thu, 01 Jan 1970/i);
 
-    assert.match(csrfCookie, /Path=\//i);
+    assert.match(csrfCookie, /Path=\/(?:;|$)/i);
     assert.match(csrfCookie, /Expires=Thu, 01 Jan 1970/i);
 };
 
@@ -188,7 +188,7 @@ test("logging out one device does not invalidate another device", async () => {
     assert.equal(sessionB.revokedAt, null);
 });
 
-test("HTTP logout succeeds when refresh cookie is missing", async () => {
+test("HTTP logout rejects requests with a missing refresh cookie", async () => {
     const response = await fetch(`${baseUrl}/api/v1/auth/logout`, {
         method: "POST",
         headers: {
@@ -201,6 +201,21 @@ test("HTTP logout succeeds when refresh cookie is missing", async () => {
     assert.equal(response.status, 403);
     assert.equal(body.success, false);
     assert.equal(body.message, "CSRF token is missing or invalid");
+});
+
+test("HTTP logout rejects a missing refresh cookie with a valid CSRF token", async () => {
+    const csrfToken = generateCsrfToken("refresh-token-not-sent");
+
+    const response = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: {
+            Origin: env.CLIENT_URL,
+            Cookie: `csrfToken=${csrfToken}`,
+            "X-CSRF-Token": csrfToken,
+        },
+    });
+
+    assert.equal(response.status, 403);
 });
 
 test("HTTP logout succeeds with an invalid refresh cookie", async () => {
@@ -316,6 +331,28 @@ test("HTTP logout rejects an invalid CSRF signature", async () => {
             Origin: env.CLIENT_URL,
             Cookie: `refreshToken=${refreshToken}; csrfToken=${csrfToken}`,
             "X-CSRF-Token": csrfToken,
+        },
+    });
+
+    assert.equal(response.status, 403);
+});
+
+test("HTTP logout rejects a forged CSRF signature", async () => {
+    const refreshToken = "test-refresh-token";
+    const csrfToken = generateCsrfToken(refreshToken);
+    const [timestamp, nonce, signature] = csrfToken.split(".");
+    const forgedSignature = [
+        signature[0] === "A" ? "B" : "A",
+        signature.slice(1),
+    ].join("");
+    const forgedToken = `${timestamp}.${nonce}.${forgedSignature}`;
+
+    const response = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: {
+            Origin: env.CLIENT_URL,
+            Cookie: `refreshToken=${refreshToken}; csrfToken=${forgedToken}`,
+            "X-CSRF-Token": forgedToken,
         },
     });
 

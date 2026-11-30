@@ -77,6 +77,7 @@ const refreshRequest = async ({
     refreshToken,
     csrfCookie,
     csrfHeader,
+    origin = env.CLIENT_URL,
 }) => {
     const cookies = [];
 
@@ -89,7 +90,7 @@ const refreshRequest = async ({
     }
 
     const headers = {
-        Origin: env.CLIENT_URL,
+        Origin: origin,
     };
 
     if (cookies.length > 0) {
@@ -127,6 +128,28 @@ test("Refresh rejects a request without CSRF token", async () => {
     assert.equal(response.status, 403);
 });
 
+test("Refresh rejects a missing refresh cookie with a valid CSRF token", async () => {
+    const csrfToken = generateCsrfToken("refresh-token-not-sent");
+
+    const response = await refreshRequest({
+        csrfCookie: csrfToken,
+        csrfHeader: csrfToken,
+    });
+
+    assert.equal(response.status, 403);
+});
+
+test("Refresh rejects an untrusted Origin", async () => {
+    const response = await refreshRequest({
+        origin: "https://malicious.example",
+    });
+
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.message, "Request origin is not allowed");
+});
+
 test("Refresh rejects mismatched CSRF cookie and header", async () => {
     const user = await createTestUser();
     const original = await createUserSession(user._id);
@@ -153,6 +176,26 @@ test("Refresh rejects an invalid CSRF signature", async () => {
         refreshToken: original.refreshToken,
         csrfCookie: csrfToken,
         csrfHeader: csrfToken,
+    });
+
+    assert.equal(response.status, 403);
+});
+
+test("Refresh rejects a forged CSRF signature", async () => {
+    const user = await createTestUser();
+    const original = await createUserSession(user._id);
+    const csrfToken = generateCsrfToken(original.refreshToken);
+    const [timestamp, nonce, signature] = csrfToken.split(".");
+    const forgedSignature = [
+        signature[0] === "A" ? "B" : "A",
+        signature.slice(1),
+    ].join("");
+    const forgedToken = `${timestamp}.${nonce}.${forgedSignature}`;
+
+    const response = await refreshRequest({
+        refreshToken: original.refreshToken,
+        csrfCookie: forgedToken,
+        csrfHeader: forgedToken,
     });
 
     assert.equal(response.status, 403);

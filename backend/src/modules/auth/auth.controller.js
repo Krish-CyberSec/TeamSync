@@ -173,7 +173,7 @@ export const logout = async (req, res, next) => {
       httpOnly: false,
       secure: env.NODE_ENV === "production",
       sameSite: "lax",
-      path: "/api/v1/auth",
+      path: "/",
     });
 
     return res.status(200).json({
